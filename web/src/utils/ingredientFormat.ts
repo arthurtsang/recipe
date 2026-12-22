@@ -174,6 +174,6 @@ export const normalizeIngredientText = (text: string) =>
     .split('\n')
     .flatMap((line) => {
       const cleaned = line.replace(/^\s*[-*+]\s+/, '').trim();
-      return cleaned ? splitPairs(cleaned) : [];
+      return cleaned ? splitPairs(cleaned) : [''];
     })
     .join('\n');

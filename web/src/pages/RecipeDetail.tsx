@@ -68,7 +68,7 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
     try { return localStorage.getItem('recipeHighlightDiffs') === '1'; } catch { return false; }
   });
   const [isEditing, setIsEditing] = useState(false);
-  const ingredientDraftRef = useRef<{ qty: string; name: string }[] | null>(null);
+  const ingredientDraftRef = useRef<{ qty: string; name: string; placeholder?: boolean }[] | null>(null);
   const [draftTick, setDraftTick] = useState(0);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [originalFields, setOriginalFields] = useState<Version | null>(null);
@@ -597,7 +597,16 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
       return { shown, original: '', ingredient: shown, scaled: '', qtyStart: 0, qtyEnd: 0, ingStart: 0 };
     };
     const draftRows = draftTick >= 0 ? ingredientDraftRef.current : null;
-    const compactLines = (text: string) => String(text ?? '').replace(/\r\n/g, '\n').split('\n').map((line) => line.replace(/^\s*[-*+]\s+/, '').trim()).filter(Boolean).map((line) => (editing ? line : hyphenateMixedFractions(line)));
+    const compactLines = (text: string) => {
+      const raw = String(text ?? '').replace(/\r\n/g, '\n');
+      if (!raw.trim()) return [];
+      return raw.split('\n').map((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        const cleaned = trimmed.replace(/^\s*[-*+]\s+/, '').trim();
+        return editing ? cleaned : hyphenateMixedFractions(cleaned);
+      });
+    };
     const sourceLines = compactLines(String(current ?? ''));
     const lineMasks = otherTexts ? masksForLines(sourceLines, otherTexts.map((text) => compactLines(text).join('\n'))) : null;
     const rows = sourceLines.map((raw) => ({ ...parseLine(raw), raw }));
@@ -608,22 +617,26 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
       if (!draft) {
         draft = sourceLines.map((raw) => {
           const parsed = parseLine(raw);
-          return { qty: parsed.original, name: parsed.ingredient };
+          return { qty: parsed.original, name: parsed.ingredient, placeholder: false };
         });
-        draft.push({ qty: '', name: '' });
+        draft.push({ qty: '', name: '', placeholder: true });
       }
       while (draft.length <= index) draft.push({ qty: '', name: '' });
       draft[index] = {
         ...draft[index],
+        placeholder: false,
         [field === 'original' ? 'qty' : 'name']: value,
       };
       ingredientDraftRef.current = draft;
+      const saved = draft;
       setDraftTick((tick) => tick + 1);
-      handleFieldChange('ingredients', draft.map((row) => {
+      handleFieldChange('ingredients', saved.map((row, rowIndex) => {
         const qty = row.qty.trim();
         const name = row.name.trim();
+        if (!qty && !name && row.placeholder && rowIndex === saved.length - 1) return null;
+        if (!qty && !name) return '';
         return qty && name ? `${qty} ${name}` : qty || name;
-      }).filter(Boolean).join('\n'));
+      }).filter((line) => line !== null).join('\n'));
     };
 
     const fieldStyle = (text: string): React.CSSProperties => ({
