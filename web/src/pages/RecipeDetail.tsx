@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom';
-import { Paper, Typography, Box, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, Alert, Slide, Link, CircularProgress, Chip } from '@mui/material';
+import { Paper, Typography, Box, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, Alert, Slide, Link, CircularProgress, Chip, IconButton } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import EditIcon from '@mui/icons-material/Edit';
 import SaveIcon from '@mui/icons-material/Save';
 import DeleteIcon from '@mui/icons-material/Delete';
+import AddIcon from '@mui/icons-material/Add';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
@@ -612,7 +613,15 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
     const rows = sourceLines.map((raw) => ({ ...parseLine(raw), raw }));
     if (editing) rows.push({ original: '', scaled: '', ingredient: '', raw: '', shown: '', qtyStart: 0, qtyEnd: 0, ingStart: 0 });
 
-    const writeRow = (index: number, field: 'original' | 'ingredient', value: string) => {
+    const ingredientText = (draft: NonNullable<typeof ingredientDraftRef.current>) => draft.map((row, rowIndex) => {
+      const qty = row.qty.trim();
+      const name = row.name.trim();
+      if (!qty && !name && row.placeholder && rowIndex === draft.length - 1) return null;
+      if (!qty && !name) return '';
+      return qty && name ? `${qty} ${name}` : qty || name;
+    }).filter((line): line is string => line !== null).join('\n');
+
+    const ensureDraft = () => {
       let draft = ingredientDraftRef.current;
       if (!draft) {
         draft = sourceLines.map((raw) => {
@@ -620,23 +629,41 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
           return { qty: parsed.original, name: parsed.ingredient, placeholder: false };
         });
         draft.push({ qty: '', name: '', placeholder: true });
+        ingredientDraftRef.current = draft;
       }
+      return draft;
+    };
+
+    const commitDraft = (draft: NonNullable<typeof ingredientDraftRef.current>) => {
+      ingredientDraftRef.current = draft;
+      setDraftTick((tick) => tick + 1);
+      handleFieldChange('ingredients', ingredientText(draft));
+    };
+
+    const writeRow = (index: number, field: 'original' | 'ingredient', value: string) => {
+      const draft = ensureDraft().slice();
       while (draft.length <= index) draft.push({ qty: '', name: '' });
       draft[index] = {
         ...draft[index],
         placeholder: false,
         [field === 'original' ? 'qty' : 'name']: value,
       };
-      ingredientDraftRef.current = draft;
-      const saved = draft;
-      setDraftTick((tick) => tick + 1);
-      handleFieldChange('ingredients', saved.map((row, rowIndex) => {
-        const qty = row.qty.trim();
-        const name = row.name.trim();
-        if (!qty && !name && row.placeholder && rowIndex === saved.length - 1) return null;
-        if (!qty && !name) return '';
-        return qty && name ? `${qty} ${name}` : qty || name;
-      }).filter((line) => line !== null).join('\n'));
+      commitDraft(draft);
+    };
+
+    const deleteRow = (index: number) => {
+      const draft = ensureDraft().slice();
+      if (draft[index]?.placeholder && index === draft.length - 1) return;
+      draft.splice(index, 1);
+      if (!draft.some((row) => row.placeholder)) draft.push({ qty: '', name: '', placeholder: true });
+      commitDraft(draft);
+    };
+
+    const addRowAfter = (index: number) => {
+      const draft = ensureDraft().slice();
+      const at = draft[index]?.placeholder ? index : Math.min(index + 1, draft.length);
+      draft.splice(at, 0, { qty: '', name: '', placeholder: false });
+      commitDraft(draft);
     };
 
     const fieldStyle = (text: string): React.CSSProperties => ({
@@ -652,8 +679,13 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
       color: 'inherit',
     });
 
+    const columns = editing
+      ? (showAdjusted ? 'max-content max-content minmax(0, 1fr) auto' : 'max-content minmax(0, 1fr) auto')
+      : (showAdjusted ? 'max-content max-content minmax(0, 1fr)' : 'max-content minmax(0, 1fr)');
+
     return (
-      <Box sx={{ display: 'grid', gridTemplateColumns: showAdjusted ? 'max-content max-content minmax(0, 1fr)' : 'max-content minmax(0, 1fr)', columnGap: '0.6rem', rowGap: 0.25, justifyItems: 'start', alignItems: 'baseline' }}>
+      <Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: columns, columnGap: '0.6rem', rowGap: 0.25, justifyItems: 'start', alignItems: 'center' }}>
         {rows.map((row, i) => {
           const mask = lineMasks?.[i] ?? null;
           const draft = draftRows?.[i];
@@ -689,9 +721,31 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
               <Box component="div" sx={{ fontSize: 16, width: '100%' }}>
                 {ingredientNode}
               </Box>
+              {editing && (
+                <Box sx={{ display: 'flex', gap: 0.25 }}>
+                  <IconButton size="small" aria-label="Add row" onClick={() => addRowAfter(i)} sx={{ p: 0.25 }}>
+                    <AddIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    aria-label="Delete row"
+                    onClick={() => deleteRow(i)}
+                    disabled={Boolean(draft?.placeholder) || (!draft && i === rows.length - 1)}
+                    sx={{ p: 0.25 }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              )}
             </Box>
           );
         })}
+      </Box>
+      {editing && (
+        <Button size="small" startIcon={<AddIcon />} onClick={() => addRowAfter((draftRows?.length ?? rows.length) - 1)} sx={{ mt: 0.5, textTransform: 'none' }}>
+          Add row
+        </Button>
+      )}
       </Box>
     );
   };
