@@ -680,7 +680,7 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
     });
 
     const columns = editing
-      ? (showAdjusted ? 'max-content max-content minmax(0, 1fr) auto' : 'max-content minmax(0, 1fr) auto')
+      ? (showAdjusted ? 'auto max-content max-content minmax(0, 1fr)' : 'auto max-content minmax(0, 1fr)')
       : (showAdjusted ? 'max-content max-content minmax(0, 1fr)' : 'max-content minmax(0, 1fr)');
 
     return (
@@ -701,6 +701,22 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
           ) : !row.ingredient ? '\u00a0' : renderMasked(row.ingredient, mask ? mask.slice(row.ingStart, row.ingStart + row.ingredient.length) : null);
           return (
             <Box key={i} sx={{ display: 'contents' }}>
+              {editing && (
+                <Box sx={{ display: 'flex', gap: 0.25 }}>
+                  <IconButton size="small" aria-label="Add row" onClick={() => addRowAfter(i)} sx={{ p: 0.25 }}>
+                    <AddIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    aria-label="Delete row"
+                    onClick={() => deleteRow(i)}
+                    disabled={Boolean(draft?.placeholder) || (!draft && i === rows.length - 1)}
+                    sx={{ p: 0.25 }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              )}
               {showAdjusted && (
                 <Box component="div" sx={{ fontSize: 16, color: '#1565c0', fontWeight: 700, whiteSpace: 'nowrap', width: 'max-content' }}>
                   {row.scaled}
@@ -721,22 +737,6 @@ const RecipeDetail: React.FC<{ user: User | null }> = ({ user }) => {
               <Box component="div" sx={{ fontSize: 16, width: '100%' }}>
                 {ingredientNode}
               </Box>
-              {editing && (
-                <Box sx={{ display: 'flex', gap: 0.25 }}>
-                  <IconButton size="small" aria-label="Add row" onClick={() => addRowAfter(i)} sx={{ p: 0.25 }}>
-                    <AddIcon fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    aria-label="Delete row"
-                    onClick={() => deleteRow(i)}
-                    disabled={Boolean(draft?.placeholder) || (!draft && i === rows.length - 1)}
-                    sx={{ p: 0.25 }}
-                  >
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </Box>
-              )}
             </Box>
           );
         })}
